@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+  />
+  <title>smmway - рулетка</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero">
+      <div class="hero-top">
+        <p class="eyebrow">Telegram Mini App</p>
+        <div class="badge" id="tgBadge">Telegram</div>
+      </div>
+      <h1 id="appTitle">smmway - рулетка</h1>
+      <p class="subtitle">
+        Введи логин от сайта, пройди проверку и крути денежную рулетку.
+        Любой выпавший приз можно забрать или отправить в апгрейд 50/50.
+      </p>
+    </header>
+
+    <main>
+      <section class="card compact-grid stats-card">
+        <div>
+          <span class="small-label">Шанс апгрейда</span>
+          <strong id="upgradeChanceView">50%</strong>
+        </div>
+        <div>
+          <span class="small-label">Кулдаун спина</span>
+          <strong id="cooldownView">4 сек</strong>
+        </div>
+      </section>
+
+      <section class="card" id="authCard">
+        <h2>1. Вход</h2>
+        <label for="siteLogin">Логин от сайта</label>
+        <input
+          id="siteLogin"
+          type="text"
+          maxlength="64"
+          placeholder="Например: mylogin123"
+          autocomplete="off"
+        />
+        <label for="accessCode">Спец пароль (необязательно)</label>
+        <input
+          id="accessCode"
+          type="password"
+          maxlength="64"
+          placeholder="Если есть спец-доступ"
+          autocomplete="off"
+        />
+        <button id="checkBtn">Проверить логин</button>
+        <p class="hint">
+          Для входа учитываются: аккаунт 7+ дней, баланс 100+ ₽ или спец-пароль.
+        </p>
+      </section>
+
+      <section class="card hidden" id="gameCard">
+        <div class="section-head">
+          <h2>2. Рулетка</h2>
+          <span class="badge badge-soft" id="loginBadge">Не авторизован</span>
+        </div>
+        <div class="wheel-box">
+          <div class="pointer"></div>
+          <div class="wheel-shell">
+            <div class="wheel" id="wheel">
+              <div class="wheel-segments" id="wheelSegments"></div>
+              <div class="wheel-labels" id="wheelLabels"></div>
+              <div class="wheel-center">🎰</div>
+            </div>
+          </div>
+        </div>
+        <button id="spinBtn">Крутить рулетку</button>
+      </section>
+
+      <section class="card hidden" id="resultCard">
+        <div class="section-head">
+          <h2>3. Результат</h2>
+          <span class="badge" id="resultMode">Активный спин</span>
+        </div>
+
+        <div class="result-amount" id="resultAmount">0 ₽</div>
+        <p id="resultText">Тут появится результат.</p>
+
+        <div class="upgrade-stage" id="upgradeStage">
+          <div class="upgrade-topline">
+            <strong>Апгрейд</strong>
+            <span class="badge badge-soft">x2 или 0</span>
+          </div>
+          <div class="upgrade-wheel-wrap">
+            <div class="upgrade-pointer"></div>
+            <div class="upgrade-wheel" id="upgradeWheel">
+              <div class="upgrade-side win">x2</div>
+              <div class="upgrade-side lose">0</div>
+              <div class="upgrade-center">⚡</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button id="upgradeBtn" class="primary">Апгрейд 50%</button>
+          <button id="claimBtn" class="secondary">Забрать приз</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>Призы</h2>
+          <span class="badge badge-soft">7 призов</span>
+        </div>
+        <div id="prizesList" class="prizes"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>Последние выигрыши</h2>
+          <span class="badge badge-soft">Live</span>
+        </div>
+        <div id="recentWins" class="recent-wins"></div>
+      </section>
+
+      <section class="card">
+        <h2>Статус</h2>
+        <div id="statusBox" class="status neutral">Ожидание</div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
