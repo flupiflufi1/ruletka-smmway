@@ -8,6 +8,7 @@ if (tg) {
 const els = {
   appTitle: document.getElementById("appTitle"),
   siteLogin: document.getElementById("siteLogin"),
+  authCard: document.getElementById("authCard"),
   checkBtn: document.getElementById("checkBtn"),
   accessCode: document.getElementById("accessCode"),
   spinBtn: document.getElementById("spinBtn"),
@@ -194,6 +195,9 @@ function buildWheel(prizes) {
   });
   els.wheelSegments.style.background = `conic-gradient(from 0deg, ${slices.join(', ')})`;
 
+  const wheelSize = els.wheel.clientWidth || 204;
+  const labelRadius = Math.max(54, Math.min(76, Math.round(wheelSize * 0.36)));
+
   els.wheelLabels.innerHTML = '';
   state.prizes.forEach((prize, index) => {
     const conicCenterAngle = index * segmentSize + segmentSize / 2;
@@ -201,7 +205,7 @@ function buildWheel(prizes) {
 
     const holder = document.createElement('div');
     holder.className = 'wheel-label-holder';
-    holder.style.transform = `translate(-50%, -50%) rotate(${screenAngle}deg) translateY(-98px)`;
+    holder.style.transform = `translate(-50%, -50%) rotate(${screenAngle}deg) translateX(${labelRadius}px)`;
 
     const text = document.createElement('div');
     text.className = 'wheel-label-text';
@@ -260,6 +264,7 @@ function renderRecentWins(items) {
 }
 
 function showGameCard() {
+  els.authCard.classList.add('hidden');
   els.gameCard.classList.remove('hidden');
   els.loginBadge.textContent = state.siteLogin || 'Авторизован';
 }
@@ -283,8 +288,17 @@ function persistLogin(login) {
   els.loginBadge.textContent = login;
 }
 
+function showAuthCard() {
+  els.authCard.classList.remove('hidden');
+  els.gameCard.classList.add('hidden');
+}
+
 function amountToPrizeIndex(amount) {
   return state.prizes.findIndex((prize) => Number(prize.amount) === Number(amount));
+}
+
+function normalizeAngle(value) {
+  return ((value % 360) + 360) % 360;
 }
 
 function animateMainWheel(prizeAmount) {
@@ -293,18 +307,22 @@ function animateMainWheel(prizeAmount) {
 
   const segmentSize = 360 / state.prizes.length;
   const conicCenterAngle = index * segmentSize + segmentSize / 2;
-  const targetRotation = POINTER_ANGLE - (conicCenterAngle - 90);
+  const targetRotationNorm = normalizeAngle(-conicCenterAngle);
   const from = state.wheelRotation;
-  const baseTurns = 9 * 360;
-  const normalized = ((targetRotation - (from % 360)) + 360) % 360;
-  const to = from + baseTurns + normalized;
+  const fromNorm = normalizeAngle(from);
+  const baseTurns = 8 * 360;
+  const delta = (targetRotationNorm - fromNorm + 360) % 360;
+  const to = from + baseTurns + delta;
 
   return animateRotation({
     from,
     to,
-    duration: 5600,
+    duration: 6200,
     onUpdate: applyWheelRotation,
-  }).then(() => highlightPrize(prizeAmount));
+  }).then(() => {
+    applyWheelRotation(to);
+    highlightPrize(prizeAmount);
+  });
 }
 
 function resetUpgradeWheel() {
@@ -313,17 +331,18 @@ function resetUpgradeWheel() {
 
 function animateUpgradeWheel(success) {
   const targetConicAngle = success ? 90 : 270;
-  const targetRotation = POINTER_ANGLE - (targetConicAngle - 90);
+  const targetRotationNorm = normalizeAngle(-targetConicAngle);
   const from = state.upgradeRotation;
-  const baseTurns = 8 * 360;
-  const normalized = ((targetRotation - (from % 360)) + 360) % 360;
-  const to = from + baseTurns + normalized;
+  const fromNorm = normalizeAngle(from);
+  const baseTurns = 7 * 360;
+  const delta = (targetRotationNorm - fromNorm + 360) % 360;
+  const to = from + baseTurns + delta;
   return animateRotation({
     from,
     to,
-    duration: 4200,
+    duration: 4600,
     onUpdate: applyUpgradeRotation,
-  });
+  }).then(() => applyUpgradeRotation(to));
 }
 
 async function loadConfig() {
@@ -398,6 +417,7 @@ async function checkLogin() {
 
     if (!data.user_allowed) {
       state.isAuthorized = false;
+      showAuthCard();
       setStatus(data.message, 'error');
       return;
     }
@@ -520,6 +540,10 @@ async function claim() {
   }
 }
 
+window.addEventListener('resize', () => {
+  if (state.prizes.length) buildWheel(state.prizes);
+});
+
 els.checkBtn.addEventListener('click', checkLogin);
 els.spinBtn.addEventListener('click', spin);
 els.upgradeBtn.addEventListener('click', upgrade);
@@ -533,6 +557,8 @@ els.claimBtn.addEventListener('click', claim);
     state.isAuthorized = true;
     showGameCard();
     els.loginBadge.textContent = state.siteLogin;
+  } else {
+    showAuthCard();
   }
   await restoreSession();
   resetUpgradeWheel();

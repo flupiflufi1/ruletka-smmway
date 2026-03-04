@@ -169,8 +169,8 @@ button.secondary, button#claimBtn {
 }
 
 .wheel-shell {
-  width: 220px;
-  height: 220px;
+  width: 236px;
+  height: 236px;
   border-radius: 50%;
   padding: 8px;
   background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.16), rgba(255,255,255,0.02));
@@ -198,12 +198,14 @@ button.secondary, button#claimBtn {
   left: 50%;
   top: 50%;
   transform-origin: center;
+  will-change: transform;
 }
 
 .wheel-label-text {
-  min-width: 54px;
+  min-width: 56px;
+  max-width: 64px;
   text-align: center;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.01em;
   color: #ffffff;
@@ -329,8 +331,8 @@ button.secondary, button#claimBtn {
 
 @media (max-width: 520px) {
   h1 { font-size: 26px; }
-  .wheel-shell { width: 204px; height: 204px; }
+  .wheel-shell { width: 216px; height: 216px; }
   .wheel-label-holder { transform-origin: center; }
-  .wheel-label-text { font-size: 12px; min-width: 46px; }
+  .wheel-label-text { font-size: 11px; min-width: 44px; max-width: 54px; }
   .compact-grid { grid-template-columns: 1fr; }
 }
