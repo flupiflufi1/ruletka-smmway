@@ -46,9 +46,11 @@
           <div class="pointer"></div>
           <div class="wheel-shell">
             <div class="wheel" id="wheel">
-              <div class="wheel-segments" id="wheelSegments"></div>
+              <div class="wheel-rotor" id="wheelRotor">
+                <div class="wheel-segments" id="wheelSegments"></div>
+              </div>
               <div class="wheel-labels" id="wheelLabels"></div>
-              <div class="wheel-center">🎡</div>
+              <div class="wheel-center"><span class="wheel-center-icon">🎰</span></div>
             </div>
           </div>
         </div>
@@ -61,10 +63,14 @@
           <span class="badge" id="resultMode">Активный спин</span>
         </div>
 
-        <div class="result-amount" id="resultAmount">0 ₽</div>
-        <p id="resultText">Тут появится результат.</p>
+        <div class="result-summary prize-summary">
+          <div class="result-amount" id="resultAmount">0 ₽</div>
+          <p id="resultText">Тут появится результат.</p>
+        </div>
 
-        <div class="upgrade-stage" id="upgradeStage">
+        <div class="result-divider"></div>
+
+        <div class="upgrade-stage upgrade-summary" id="upgradeStage">
           <div class="upgrade-topline">
             <strong>Апгрейд</strong>
             <span class="badge badge-soft">x2 или 0</span>
@@ -72,9 +78,10 @@
           <div class="upgrade-wheel-wrap">
             <div class="upgrade-pointer"></div>
             <div class="upgrade-wheel" id="upgradeWheel">
-              <div class="upgrade-side win">x2</div>
-              <div class="upgrade-side lose">0</div>
-              <div class="upgrade-center">⚡</div>
+              <div class="upgrade-rotor" id="upgradeRotor"></div>
+              <div class="upgrade-label win" id="upgradeWinLabel">x2</div>
+              <div class="upgrade-label lose" id="upgradeLoseLabel">0</div>
+              <div class="upgrade-center"><span class="upgrade-center-icon">⚡</span></div>
             </div>
           </div>
         </div>
