@@ -148,7 +148,7 @@ function buildWheel(prizes) {
   });
   els.wheelSegments.style.background = `conic-gradient(from 0deg, ${slices.join(', ')})`;
   els.wheelLabels.innerHTML = '';
-  const radius = 70;
+  const radius = window.innerWidth < 420 ? 62 : 70;
   state.prizes.forEach((prize, index) => {
     const angle = index * segmentSize + segmentSize / 2 - 90;
     const holder = document.createElement('div');
@@ -197,10 +197,16 @@ function highlightPrize(amount) {
   });
 }
 
+function scrollIntoViewIfNeeded(element) {
+  if (!element || element.classList.contains('hidden')) return;
+  requestAnimationFrame(() => element.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}
+
 function showGameCard() {
   els.authCard.classList.add('hidden');
   els.gameCard.classList.remove('hidden');
   els.loginBadge.textContent = state.siteLogin || 'Авторизован';
+  scrollIntoViewIfNeeded(els.gameCard);
 }
 
 function showAuthCard() {
@@ -217,6 +223,7 @@ function showResultCard(amount, text, mode, canUpgrade, canClaim) {
   els.upgradeStage.classList.toggle('hidden', !canUpgrade);
   els.upgradeBtn.classList.toggle('hidden', !canUpgrade);
   els.claimBtn.classList.toggle('hidden', !canClaim);
+  scrollIntoViewIfNeeded(els.resultCard);
 }
 
 function amountToPrizeIndex(amount) {
@@ -379,6 +386,12 @@ async function claim() {
 }
 
 window.addEventListener('resize', () => state.prizes.length && buildWheel(state.prizes));
+els.siteLogin.addEventListener('keydown', (event) => { if (event.key === 'Enter') checkLogin(); });
+['checkBtn','spinBtn','upgradeBtn','claimBtn'].forEach((key) => {
+  const btn = els[key];
+  btn?.addEventListener('touchstart', () => btn.classList.add('is-touching'), { passive: true });
+  ['touchend','touchcancel'].forEach((evt) => btn?.addEventListener(evt, () => btn.classList.remove('is-touching'), { passive: true }));
+});
 els.checkBtn.addEventListener('click', checkLogin);
 els.spinBtn.addEventListener('click', spin);
 els.upgradeBtn.addEventListener('click', upgrade);

@@ -26,7 +26,7 @@ from app.services.game import (
     perform_spin,
     perform_upgrade,
 )
-from app.services.site_auth import check_site_login, increment_balance
+from app.services.site_auth import check_site_login, increment_balance, ping_api
 
 router = APIRouter()
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -51,6 +51,12 @@ async def recent_wins() -> RecentWinsResponse:
     return RecentWinsResponse(**get_recent_wins_public(settings.show_recent_wins_count))
 
 
+@router.get('/debug/api-status')
+async def debug_api_status() -> dict:
+    ok, message = await ping_api()
+    return {'ok': ok, 'message': message, 'base_url': settings.socpanel_api_base}
+
+
 @router.post('/auth/check', response_model=AuthResponse)
 async def auth_check(
     payload: AuthRequest,
@@ -58,8 +64,9 @@ async def auth_check(
     x_telegram_user: str | None = Header(default=None),
 ) -> AuthResponse:
     _ = resolve_telegram_user(x_telegram_init_data, x_telegram_user)
-    result = await check_site_login(payload.site_login, payload.access_code)
-    if result.allowed and login_has_used_spin(payload.site_login):
+    normalized_login = (payload.site_login or '').strip().lower()
+    result = await check_site_login(normalized_login, payload.access_code)
+    if result.allowed and login_has_used_spin(normalized_login):
         return AuthResponse(ok=True, message='Этот логин уже использовал свой спин', user_allowed=False)
     return AuthResponse(ok=result.ok, message=result.message, user_allowed=result.allowed)
 
@@ -71,14 +78,15 @@ async def spin(
     x_telegram_user: str | None = Header(default=None),
 ) -> SpinResponse:
     telegram_user = resolve_telegram_user(x_telegram_init_data, x_telegram_user)
-    auth = await check_site_login(payload.site_login, payload.access_code)
+    normalized_login = (payload.site_login or '').strip().lower()
+    auth = await check_site_login(normalized_login, payload.access_code)
     if not auth.allowed:
         raise HTTPException(status_code=403, detail=auth.message)
 
     result = perform_spin(
         user_id=telegram_user['id'],
         telegram_username=telegram_user.get('username'),
-        site_login=payload.site_login,
+        site_login=normalized_login,
     )
     if not result['ok']:
         raise HTTPException(status_code=409, detail=result['message'])
@@ -109,7 +117,8 @@ async def claim(
     if not session.get('has_active_spin'):
         raise HTTPException(status_code=409, detail='Нет активного выигрыша')
 
-    payout = await increment_balance(payload.site_login, int(session.get('prize_amount') or 0))
+    normalized_login = (payload.site_login or '').strip().lower()
+    payout = await increment_balance(normalized_login, int(session.get('prize_amount') or 0))
     if not payout.ok:
         raise HTTPException(status_code=502, detail=payout.message)
 
@@ -121,7 +130,8 @@ async def claim(
 
 @router.get('/health')
 async def health() -> dict:
-    return {'ok': True}
+    ok, message = await ping_api()
+    return {'ok': True, 'api_ok': ok, 'api_message': message}
 
 
 @router.get('/wins/download')

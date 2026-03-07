@@ -58,7 +58,8 @@ def _mask_login(login: str) -> str:
 
 
 def login_has_used_spin(site_login: str) -> bool:
-    return has_login_completed_spin(site_login) or has_active_session_for_login(site_login)
+    normalized = (site_login or '').strip().lower()
+    return has_login_completed_spin(normalized) or has_active_session_for_login(normalized)
 
 
 def get_active_spin(user_id: int) -> dict:
@@ -106,6 +107,7 @@ def get_recent_wins_public(limit: int | None = None) -> dict:
 
 
 def perform_spin(user_id: int, telegram_username: str | None, site_login: str) -> dict:
+    site_login = (site_login or '').strip().lower()
     existing = get_user_session(user_id)
     if existing and existing.get('status') in {'waiting_upgrade', 'ready_claim'}:
         current_amount = int(existing.get('final_amount') or existing.get('base_amount') or 0)
@@ -179,7 +181,7 @@ def finalize_claim_success(user_id: int, payout_message: str = 'Приз зач�
     }
     append_win(record)
 
-    set_user_session(user_id, {'status': 'idle', 'last_spin_at': _now_iso()})
+    set_user_session(user_id, {'status': 'idle', 'last_spin_at': _now_iso(), 'site_login': session['site_login']})
     return {'ok': True, 'message': payout_message, 'final_amount': final_amount}
 
 
@@ -202,7 +204,7 @@ def finalize_upgrade_loss(user_id: int) -> dict:
         'final_prize': 0,
     }
     append_win(record)
-    set_user_session(user_id, {'status': 'idle', 'last_spin_at': _now_iso()})
+    set_user_session(user_id, {'status': 'idle', 'last_spin_at': _now_iso(), 'site_login': session.get('site_login')})
     return {'ok': True, 'message': 'Апгрейд не зашёл. Итог: 0 ₽', 'final_amount': 0}
 
 
