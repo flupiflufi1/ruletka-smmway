@@ -1,4 +1,4 @@
-# NesterWay Mini App
+# smmway Рулетка Mini App
 
 ## Быстрый старт
 1. Скопируй `.env.example` в `.env`

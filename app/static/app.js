@@ -36,13 +36,14 @@ const state = {
   spinId: '',
   currentPrize: 0,
   prizes: [],
+  sectors: [],
   isBusy: false,
   wheelRotation: 0,
   upgradeRotation: 0,
   upgradeChancePercent: 50,
 };
 
-const wheelColors = ['#7c5cff', '#335dff', '#30c7ff', '#8f62ff'];
+const wheelColors = ['#36beff', '#4b62ff', '#8d63ff', '#6f4fff'];
 
 function getHeaders() {
   const headers = { 'Content-Type': 'application/json' };
@@ -68,6 +69,8 @@ function setStatus(text, type = 'neutral') {
 }
 
 function setLoading(button, isLoading, loadingText = 'Загрузка...') {
+  if (!button) return;
+  button.classList.toggle('loading', isLoading);
   if (isLoading) {
     button.dataset.originalText = button.textContent;
     button.textContent = loadingText;
@@ -98,27 +101,35 @@ function formatDate(value) {
   return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
+function normalizeAngle(value) {
+  return ((value % 360) + 360) % 360;
+}
+
+function roundedDeg(value) {
+  return Math.round(value * 100) / 100;
+}
+
 function setLabelUpright(label, currentWheelRotation) {
   const baseAngle = Number(label.dataset.angle || 0);
-  label.style.transform = `rotate(${-(baseAngle + currentWheelRotation)}deg)`;
+  label.style.transform = `translateZ(0) rotate(${roundedDeg(-(baseAngle + currentWheelRotation))}deg)`;
 }
 
 function applyWheelRotation(rotation) {
-  state.wheelRotation = rotation;
-  els.wheel.style.transform = `rotate(${rotation}deg)`;
-  [...els.wheelLabels.querySelectorAll('.wheel-label-text')].forEach((label) => setLabelUpright(label, rotation));
+  state.wheelRotation = roundedDeg(rotation);
+  els.wheel.style.transform = `translateZ(0) rotate(${state.wheelRotation}deg)`;
+  [...els.wheelLabels.querySelectorAll('.wheel-label-text')].forEach((label) => setLabelUpright(label, state.wheelRotation));
 }
 
 function updateUpgradeTextsRotation() {
   const win = els.upgradeWheel.querySelector('.upgrade-side.win');
   const lose = els.upgradeWheel.querySelector('.upgrade-side.lose');
-  if (win) win.style.transform = `translateY(-62px) rotate(${-state.upgradeRotation}deg)`;
-  if (lose) lose.style.transform = `translateY(42px) rotate(${180 - state.upgradeRotation}deg)`;
+  if (win) win.style.transform = `translate(-50%, -50%) rotate(${roundedDeg(-state.upgradeRotation)}deg) translateY(-54px)`;
+  if (lose) lose.style.transform = `translate(-50%, -50%) rotate(${roundedDeg(180 - state.upgradeRotation)}deg) translateY(-54px)`;
 }
 
 function applyUpgradeRotation(rotation) {
-  state.upgradeRotation = rotation;
-  els.upgradeWheel.style.transform = `rotate(${rotation}deg)`;
+  state.upgradeRotation = roundedDeg(rotation);
+  els.upgradeWheel.style.transform = `translateZ(0) rotate(${state.upgradeRotation}deg)`;
   updateUpgradeTextsRotation();
 }
 
@@ -140,27 +151,47 @@ function animateRotation({ from, to, duration, onUpdate }) {
 function buildWheel(prizes) {
   state.prizes = prizes || [];
   if (!state.prizes.length) return;
-  const segmentSize = 360 / state.prizes.length;
-  const slices = state.prizes.map((_, index) => {
-    const start = (index * segmentSize).toFixed(2);
-    const end = ((index + 1) * segmentSize).toFixed(2);
-    return `${wheelColors[index % wheelColors.length]} ${start}deg ${end}deg`;
+
+  const totalChance = state.prizes.reduce((sum, prize) => sum + Number(prize.chance_percent || 0), 0) || state.prizes.length;
+  let cursor = 0;
+  state.sectors = state.prizes.map((prize, index) => {
+    const chance = Number(prize.chance_percent || 0);
+    const sweep = (chance / totalChance) * 360;
+    const sector = {
+      ...prize,
+      start: cursor,
+      end: cursor + sweep,
+      center: cursor + sweep / 2,
+      sweep,
+      color: wheelColors[index % wheelColors.length],
+    };
+    cursor += sweep;
+    return sector;
   });
-  els.wheelSegments.style.background = `conic-gradient(from 0deg, ${slices.join(', ')})`;
+
+  const slices = state.sectors.map((sector) => `${sector.color} ${sector.start.toFixed(3)}deg ${sector.end.toFixed(3)}deg`);
+  els.wheelSegments.style.background = `conic-gradient(from -90deg, ${slices.join(', ')})`;
   els.wheelLabels.innerHTML = '';
-  const radius = window.innerWidth < 420 ? 62 : 70;
-  state.prizes.forEach((prize, index) => {
-    const angle = index * segmentSize + segmentSize / 2 - 90;
+
+  const wheelSize = els.wheel.getBoundingClientRect().width || 240;
+  const labelRadius = wheelSize < 230 ? wheelSize * 0.295 : wheelSize * 0.31;
+  const smallRadius = wheelSize < 230 ? wheelSize * 0.275 : wheelSize * 0.29;
+
+  state.sectors.forEach((sector) => {
+    const angle = sector.center - 90;
     const holder = document.createElement('div');
     holder.className = 'wheel-label-holder';
-    holder.style.transform = `translate(-50%, -50%) rotate(${angle}deg) translateX(${radius}px)`;
+    holder.style.transform = `translate(-50%, -50%) rotate(${roundedDeg(angle)}deg) translateX(${roundedDeg(sector.sweep < 35 ? smallRadius : labelRadius)}px)`;
+
     const text = document.createElement('div');
     text.className = 'wheel-label-text';
     text.dataset.angle = String(angle);
-    text.textContent = prize.label;
+    text.textContent = sector.label;
+    if (sector.sweep < 35) text.classList.add('is-small');
     holder.appendChild(text);
     els.wheelLabels.appendChild(holder);
   });
+
   applyWheelRotation(state.wheelRotation);
   els.prizeCountBadge.textContent = `${state.prizes.length} приза`;
 }
@@ -171,7 +202,7 @@ function renderPrizes(prizes) {
     const item = document.createElement('div');
     item.className = 'prize-item';
     item.dataset.amount = String(prize.amount);
-    item.innerHTML = `<div class="prize-left"><strong>${prize.label}</strong><span class="prize-note">Шанс ${prize.chance_percent}%</span></div><strong>Денежный приз</strong>`;
+    item.innerHTML = `<div class="prize-left"><strong>${prize.label}</strong><span class="prize-note">Денежный приз</span></div><strong>${prize.chance_percent}%</strong>`;
     els.prizesList.appendChild(item);
   });
 }
@@ -226,37 +257,36 @@ function showResultCard(amount, text, mode, canUpgrade, canClaim) {
   scrollIntoViewIfNeeded(els.resultCard);
 }
 
-function amountToPrizeIndex(amount) {
-  return state.prizes.findIndex((prize) => Number(prize.amount) === Number(amount));
+function findSectorByAmount(amount) {
+  return state.sectors.find((sector) => Number(sector.amount) === Number(amount));
 }
 
-function normalizeAngle(value) { return ((value % 360) + 360) % 360; }
-
 function animateMainWheel(prizeAmount) {
-  const index = amountToPrizeIndex(prizeAmount);
-  if (index < 0 || !state.prizes.length) return Promise.resolve();
-  const segmentSize = 360 / state.prizes.length;
-  const centerAngle = index * segmentSize + segmentSize / 2;
-  const targetRotationNorm = normalizeAngle(-centerAngle);
+  const sector = findSectorByAmount(prizeAmount);
+  if (!sector) return Promise.resolve();
+  const targetRotationNorm = normalizeAngle(-sector.center);
   const from = state.wheelRotation;
   const delta = (targetRotationNorm - normalizeAngle(from) + 360) % 360;
   const to = from + 8 * 360 + delta;
-  return animateRotation({ from, to, duration: 5800, onUpdate: applyWheelRotation }).then(() => {
+  return animateRotation({ from, to, duration: 6200, onUpdate: applyWheelRotation }).then(() => {
     applyWheelRotation(to);
     highlightPrize(prizeAmount);
+    els.wheel.classList.add('is-finished');
+    setTimeout(() => els.wheel.classList.remove('is-finished'), 700);
   });
 }
 
 function animateUpgradeWheel(success) {
-  const targetRotationNorm = normalizeAngle(success ? -90 : -270);
+  const targetRotationNorm = normalizeAngle(success ? 0 : 180);
   const from = state.upgradeRotation;
   const delta = (targetRotationNorm - normalizeAngle(from) + 360) % 360;
   const to = from + 6 * 360 + delta;
-  return animateRotation({ from, to, duration: 4200, onUpdate: applyUpgradeRotation }).then(() => applyUpgradeRotation(to));
+  return animateRotation({ from, to, duration: 4300, onUpdate: applyUpgradeRotation }).then(() => applyUpgradeRotation(to));
 }
 
 async function loadConfig() {
   const data = await api('/api/config');
+  document.title = data.app_title;
   els.appTitle.textContent = data.app_title;
   state.upgradeChancePercent = data.upgrade_chance_percent;
   els.upgradeChanceView.textContent = `${data.upgrade_chance_percent}%`;
@@ -329,6 +359,7 @@ async function spin() {
   setLoading(els.spinBtn, true, 'Крутим...');
   try {
     const data = await api('/api/spin', { method: 'POST', body: { site_login: state.siteLogin } });
+    tg?.HapticFeedback?.impactOccurred('medium');
     await animateMainWheel(data.prize_amount);
     state.spinId = data.spin_id;
     showResultCard(data.prize_amount, 'Выпал денежный приз. Можно забрать его сразу или рискнуть и отправить в апгрейд.', 'Активный спин', true, true);
@@ -351,11 +382,13 @@ async function upgrade() {
     if (data.upgrade_success) {
       showResultCard(data.final_amount, data.message, 'Апгрейд удался', false, true);
       state.currentPrize = data.final_amount;
+      tg?.HapticFeedback?.notificationOccurred('success');
     } else {
       state.spinId = '';
       showResultCard(0, data.message, 'Апгрейд не зашёл', false, false);
       state.currentPrize = 0;
       await loadRecentWins();
+      tg?.HapticFeedback?.notificationOccurred('error');
     }
     setStatus(data.message, data.upgrade_success ? 'success' : 'error');
   } catch (error) {
@@ -377,6 +410,7 @@ async function claim() {
     showResultCard(data.final_amount, data.message, 'Зачислено', false, false);
     setStatus(data.message, 'success');
     await loadRecentWins();
+    tg?.HapticFeedback?.notificationOccurred('success');
   } catch (error) {
     setStatus(error.message, 'error');
   } finally {
@@ -387,10 +421,10 @@ async function claim() {
 
 window.addEventListener('resize', () => state.prizes.length && buildWheel(state.prizes));
 els.siteLogin.addEventListener('keydown', (event) => { if (event.key === 'Enter') checkLogin(); });
-['checkBtn','spinBtn','upgradeBtn','claimBtn'].forEach((key) => {
+['checkBtn', 'spinBtn', 'upgradeBtn', 'claimBtn'].forEach((key) => {
   const btn = els[key];
   btn?.addEventListener('touchstart', () => btn.classList.add('is-touching'), { passive: true });
-  ['touchend','touchcancel'].forEach((evt) => btn?.addEventListener(evt, () => btn.classList.remove('is-touching'), { passive: true }));
+  ['touchend', 'touchcancel'].forEach((evt) => btn?.addEventListener(evt, () => btn.classList.remove('is-touching'), { passive: true }));
 });
 els.checkBtn.addEventListener('click', checkLogin);
 els.spinBtn.addEventListener('click', spin);

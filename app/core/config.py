@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     bot_token: str = Field(default="PUT_YOUR_TELEGRAM_BOT_TOKEN_HERE", alias="BOT_TOKEN")
     app_base_url: str = Field(default="https://your-domain.example.com", alias="APP_BASE_URL")
     admin_ids: str = Field(default="", alias="ADMIN_IDS")
-    app_title: str = Field(default="NesterWay — рулетка", alias="APP_TITLE")
+    app_title: str = Field(default="smmway — рулетка", alias="APP_TITLE")
     secret_key: str = Field(default="change-me-please", alias="SECRET_KEY")
     allow_dev_fallback_user: bool = Field(default=True, alias="ALLOW_DEV_FALLBACK_USER")
     spin_cooldown_seconds: int = Field(default=2, alias="SPIN_COOLDOWN_SECONDS")
