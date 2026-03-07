@@ -20,9 +20,9 @@ html, body {
   padding: 0;
   font-family: Inter, Arial, sans-serif;
   background:
-    radial-gradient(circle at 16% 0%, rgba(127, 92, 255, 0.26), transparent 30%),
-    radial-gradient(circle at 80% 18%, rgba(52, 110, 255, 0.10), transparent 28%),
-    linear-gradient(180deg, #241a3f 0%, #161227 18%, #08111b 58%, #02050a 100%);
+    radial-gradient(circle at 22% 0%, rgba(129, 86, 255, 0.34), transparent 33%),
+    radial-gradient(circle at 78% 14%, rgba(69, 120, 255, 0.12), transparent 26%),
+    linear-gradient(180deg, #2a1f47 0%, #1b1631 20%, #0b1321 58%, #040810 100%);
   color: var(--text);
   min-height: 100%;
 }
@@ -256,8 +256,8 @@ button.loading::before {
 
 .wheel-shell {
   position: relative;
-  width: min(80vw, 258px);
-  height: min(80vw, 258px);
+  width: min(82vw, 272px);
+  height: min(82vw, 272px);
   border-radius: 50%;
   padding: 8px;
   background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.14), rgba(255,255,255,0.02));
@@ -295,33 +295,37 @@ button.loading::before {
 .wheel-labels {
   z-index: 4;
   pointer-events: none;
+  position: absolute;
+  inset: 0;
 }
 
 .wheel-label-holder {
   position: absolute;
   transform: translate(-50%, -50%);
+  transform-origin: center center;
+  will-change: transform, left, top;
 }
 
 .wheel-label-text {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 64px;
-  max-width: 96px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(13, 19, 44, 0.98), rgba(24, 32, 70, 0.96));
-  border: 1px solid rgba(255,255,255,0.16);
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
   text-align: center;
-  font-size: 15px;
+  font-size: 20px;
   font-weight: 900;
   line-height: 1;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
   text-rendering: geometricPrecision;
-  box-shadow: 0 12px 20px rgba(0,0,0,0.34);
-  text-shadow: 0 1px 0 rgba(0,0,0,0.72), 0 2px 6px rgba(0,0,0,0.5);
+  box-shadow: none;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.55), 0 1px 1px rgba(0,0,0,0.8);
   backface-visibility: hidden;
   transform: translateZ(0);
   -webkit-font-smoothing: antialiased;
@@ -330,28 +334,28 @@ button.loading::before {
 }
 
 .wheel-label-text.is-small {
-  min-width: 54px;
-  max-width: 76px;
-  padding: 6px 9px;
-  font-size: 12px;
+  font-size: 17px;
+}
+
+.wheel-label-text.is-tiny {
+  font-size: 14px;
 }
 
 .wheel-label-text.is-large {
-  min-width: 70px;
-  font-size: 16px;
+  font-size: 23px;
 }
 
 .wheel-center {
   position: absolute;
-  width: 78px;
-  height: 78px;
+  width: 82px;
+  height: 82px;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle, #1b2248 0%, #12172f 68%, #0b0f21 100%);
+  background: radial-gradient(circle, #1f2854 0%, #131932 68%, #0b1020 100%);
   border: 4px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 12px 22px rgba(0, 0, 0, 0.35);
   z-index: 6;
@@ -360,9 +364,10 @@ button.loading::before {
 
 .wheel-center-icon {
   display: inline-block;
-  font-size: 33px;
+  font-size: 36px;
   line-height: 1;
   transform: translateY(1px);
+  filter: drop-shadow(0 3px 8px rgba(0,0,0,0.35));
 }
 
 .prize-summary,
@@ -374,6 +379,7 @@ button.loading::before {
 .result-summary {
   padding: 16px;
   background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
 }
 
 .result-divider {
@@ -392,6 +398,7 @@ button.loading::before {
   margin: 16px 0 10px;
   padding: 14px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255,255,255,0.025));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
 }
 
 .upgrade-wheel-wrap {
@@ -422,16 +429,16 @@ button.loading::before {
   position: absolute;
   transform: translate(-50%, -50%);
   min-width: 58px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: rgba(12, 18, 42, 0.82);
-  border: 1px solid rgba(255,255,255,0.14);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
   text-align: center;
   font-weight: 900;
-  font-size: 20px;
+  font-size: 22px;
   color: white;
-  box-shadow: 0 8px 18px rgba(0,0,0,0.24);
-  text-shadow: 0 2px 6px rgba(0,0,0,0.45);
+  box-shadow: none;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.52), 0 1px 1px rgba(0,0,0,0.8);
   z-index: 3;
 }
 

@@ -47,7 +47,7 @@ const state = {
   upgradeChancePercent: 50,
 };
 
-const wheelColors = ['#36beff', '#4b62ff', '#8d63ff', '#6f4fff'];
+const wheelColors = ['#7b5cff', '#4d67ff', '#37c7ff', '#9b68ff'];
 
 function getHeaders() {
   const headers = { 'Content-Type': 'application/json' };
@@ -114,17 +114,18 @@ function roundedDeg(value) {
 }
 
 function placeWheelLabels() {
-  const size = els.wheel.getBoundingClientRect().width || 244;
-  const baseRadius = size * 0.31;
+  const size = els.wheel.getBoundingClientRect().width || 260;
+  const radius = size * 0.34;
   state.sectors.forEach((sector, index) => {
     const holder = els.wheelLabels.children[index];
     if (!holder) return;
-    const angle = (sector.center + state.wheelRotation - 90) * (Math.PI / 180);
-    const dynamicRadius = sector.sweep < 30 ? baseRadius * 1.08 : sector.sweep < 60 ? baseRadius * 0.98 : baseRadius * 0.9;
+    const angle = (sector.center - 90) * (Math.PI / 180);
+    const dynamicRadius = sector.sweep < 28 ? radius * 1.06 : sector.sweep < 60 ? radius * 0.96 : radius * 0.82;
     const x = 50 + Math.cos(angle) * (dynamicRadius / size) * 100;
     const y = 50 + Math.sin(angle) * (dynamicRadius / size) * 100;
     holder.style.left = `${roundedDeg(x)}%`;
     holder.style.top = `${roundedDeg(y)}%`;
+    holder.style.transform = `translate(-50%, -50%) rotate(${-state.wheelRotation}deg)`;
   });
 }
 
@@ -145,6 +146,8 @@ function placeUpgradeLabels() {
   els.upgradeWinLabel.style.top = `${roundedDeg(winY)}%`;
   els.upgradeLoseLabel.style.left = `${roundedDeg(loseX)}%`;
   els.upgradeLoseLabel.style.top = `${roundedDeg(loseY)}%`;
+  els.upgradeWinLabel.style.transform = `translate(-50%, -50%) rotate(${-state.upgradeRotation}deg)`;
+  els.upgradeLoseLabel.style.transform = `translate(-50%, -50%) rotate(${-state.upgradeRotation}deg)`;
 }
 
 function applyUpgradeRotation(rotation) {
@@ -191,6 +194,7 @@ function buildWheel(prizes) {
 
   const slices = state.sectors.map((sector) => `${sector.color} ${sector.start.toFixed(3)}deg ${sector.end.toFixed(3)}deg`);
   els.wheelSegments.style.background = `conic-gradient(from -90deg, ${slices.join(', ')})`;
+  els.wheelSegments.style.filter = 'saturate(1.08) brightness(1.03)';
   els.wheelLabels.innerHTML = '';
 
   state.sectors.forEach((sector) => {
@@ -199,7 +203,8 @@ function buildWheel(prizes) {
     const text = document.createElement('div');
     text.className = 'wheel-label-text';
     text.textContent = sector.label;
-    if (sector.sweep < 28) text.classList.add('is-small');
+    if (sector.sweep < 28) text.classList.add('is-tiny');
+    else if (sector.sweep < 60) text.classList.add('is-small');
     else if (sector.sweep > 150) text.classList.add('is-large');
     holder.appendChild(text);
     els.wheelLabels.appendChild(holder);
@@ -280,8 +285,8 @@ function animateMainWheel(prizeAmount) {
   const targetRotationNorm = normalizeAngle(-sector.center);
   const from = state.wheelRotation;
   const delta = (targetRotationNorm - normalizeAngle(from) + 360) % 360;
-  const to = from + 8 * 360 + delta;
-  return animateRotation({ from, to, duration: 6400, onUpdate: applyWheelRotation }).then(() => {
+  const to = from + 10 * 360 + delta;
+  return animateRotation({ from, to, duration: 7600, onUpdate: applyWheelRotation }).then(() => {
     applyWheelRotation(to);
     highlightPrize(prizeAmount);
     els.wheel.classList.add('is-finished');
@@ -293,8 +298,8 @@ function animateUpgradeWheel(success) {
   const targetRotationNorm = normalizeAngle(success ? 0 : 180);
   const from = state.upgradeRotation;
   const delta = (targetRotationNorm - normalizeAngle(from) + 360) % 360;
-  const to = from + 6 * 360 + delta;
-  return animateRotation({ from, to, duration: 4300, onUpdate: applyUpgradeRotation }).then(() => applyUpgradeRotation(to));
+  const to = from + 7 * 360 + delta;
+  return animateRotation({ from, to, duration: 5200, onUpdate: applyUpgradeRotation }).then(() => applyUpgradeRotation(to));
 }
 
 async function loadConfig() {
