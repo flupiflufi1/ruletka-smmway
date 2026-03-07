@@ -317,7 +317,7 @@ button.loading::before {
   background: transparent;
   border: 0;
   text-align: center;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -334,15 +334,15 @@ button.loading::before {
 }
 
 .wheel-label-text.is-small {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .wheel-label-text.is-tiny {
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .wheel-label-text.is-large {
-  font-size: 20px;
+  font-size: 18px;
 }
 
 .wheel-center {

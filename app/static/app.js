@@ -115,24 +115,25 @@ function roundedDeg(value) {
 
 function placeWheelLabels() {
   const size = els.wheel.getBoundingClientRect().width || 260;
-  const baseRadius = size * 0.31;
+  const baseRadius = size * 0.365;
   state.sectors.forEach((sector, index) => {
     const holder = els.wheelLabels.children[index];
     if (!holder) return;
-    const angle = (sector.center - 90) * (Math.PI / 180);
+    const liveCenter = normalizeAngle(sector.center + state.wheelRotation);
+    const angle = (liveCenter - 90) * (Math.PI / 180);
 
-    let radiusFactor = 0.82;
-    if (sector.sweep <= 22) radiusFactor = 0.94;
-    else if (sector.sweep <= 40) radiusFactor = 0.88;
-    else if (sector.sweep <= 90) radiusFactor = 0.84;
-    else radiusFactor = 0.78;
+    let radiusFactor = 0.92;
+    if (sector.sweep <= 22) radiusFactor = 1.02;
+    else if (sector.sweep <= 40) radiusFactor = 0.98;
+    else if (sector.sweep <= 90) radiusFactor = 0.94;
+    else radiusFactor = 0.88;
 
     const dynamicRadius = baseRadius * radiusFactor;
     const x = 50 + Math.cos(angle) * (dynamicRadius / size) * 100;
     const y = 50 + Math.sin(angle) * (dynamicRadius / size) * 100;
     holder.style.left = `${roundedDeg(x)}%`;
     holder.style.top = `${roundedDeg(y)}%`;
-    holder.style.transform = `translate(-50%, -50%) rotate(${-state.wheelRotation}deg)`;
+    holder.style.transform = 'translate(-50%, -50%)';
   });
 }
 
@@ -153,8 +154,8 @@ function placeUpgradeLabels() {
   els.upgradeWinLabel.style.top = `${roundedDeg(winY)}%`;
   els.upgradeLoseLabel.style.left = `${roundedDeg(loseX)}%`;
   els.upgradeLoseLabel.style.top = `${roundedDeg(loseY)}%`;
-  els.upgradeWinLabel.style.transform = `translate(-50%, -50%) rotate(${-state.upgradeRotation}deg)`;
-  els.upgradeLoseLabel.style.transform = `translate(-50%, -50%) rotate(${-state.upgradeRotation}deg)`;
+  els.upgradeWinLabel.style.transform = 'translate(-50%, -50%)';
+  els.upgradeLoseLabel.style.transform = 'translate(-50%, -50%)';
 }
 
 function applyUpgradeRotation(rotation) {
