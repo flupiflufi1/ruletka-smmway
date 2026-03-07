@@ -2,11 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
-  />
-  <title>smmway - рулетка</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>NesterWay — рулетка</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -16,11 +13,8 @@
         <p class="eyebrow">Telegram Mini App</p>
         <div class="badge" id="tgBadge">Telegram</div>
       </div>
-      <h1 id="appTitle">smmway - рулетка</h1>
-      <p class="subtitle">
-        Введи логин от сайта, пройди проверку и крути денежную рулетку.
-        Любой выпавший приз можно забрать или отправить в апгрейд 50/50.
-      </p>
+      <h1 id="appTitle">NesterWay — рулетка</h1>
+      <p class="subtitle">Введи логин от сайта, получи один спин и забери денежный приз. Выпавшую сумму можно отправить в апгрейд 50/50.</p>
     </header>
 
     <main>
@@ -30,33 +24,17 @@
           <strong id="upgradeChanceView">50%</strong>
         </div>
         <div>
-          <span class="small-label">Кулдаун спина</span>
-          <strong id="cooldownView">4 сек</strong>
+          <span class="small-label">Лимит</span>
+          <strong id="cooldownView">1 спин</strong>
         </div>
       </section>
 
       <section class="card" id="authCard">
         <h2>1. Вход</h2>
         <label for="siteLogin">Логин от сайта</label>
-        <input
-          id="siteLogin"
-          type="text"
-          maxlength="64"
-          placeholder="Например: mylogin123"
-          autocomplete="off"
-        />
-        <label for="accessCode">Спец пароль (необязательно)</label>
-        <input
-          id="accessCode"
-          type="password"
-          maxlength="64"
-          placeholder="Если есть спец-доступ"
-          autocomplete="off"
-        />
+        <input id="siteLogin" type="text" maxlength="64" placeholder="Например: mylogin123" autocomplete="off" />
         <button id="checkBtn">Проверить логин</button>
-        <p class="hint">
-          Для входа учитываются: аккаунт 7+ дней, баланс 100+ ₽ или спец-пароль.
-        </p>
+        <p class="hint">После успешной проверки откроется рулетка. На один логин даётся только один спин.</p>
       </section>
 
       <section class="card hidden" id="gameCard">
@@ -70,7 +48,7 @@
             <div class="wheel" id="wheel">
               <div class="wheel-segments" id="wheelSegments"></div>
               <div class="wheel-labels" id="wheelLabels"></div>
-              <div class="wheel-center">🎰</div>
+              <div class="wheel-center">🎡</div>
             </div>
           </div>
         </div>
@@ -110,7 +88,7 @@
       <section class="card">
         <div class="section-head">
           <h2>Призы</h2>
-          <span class="badge badge-soft">7 призов</span>
+          <span class="badge badge-soft" id="prizeCountBadge">4 приза</span>
         </div>
         <div id="prizesList" class="prizes"></div>
       </section>

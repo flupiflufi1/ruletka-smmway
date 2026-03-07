@@ -18,60 +18,53 @@ from app.models.schemas import (
     UpgradeResponse,
 )
 from app.services.game import (
-    finalize_without_upgrade,
+    finalize_claim_success,
     get_active_spin,
     get_public_config,
     get_recent_wins_public,
+    login_has_used_spin,
     perform_spin,
     perform_upgrade,
 )
-from app.services.site_auth import check_site_login
+from app.services.site_auth import check_site_login, increment_balance
 
 router = APIRouter()
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 
-@router.get("/config", response_model=ConfigResponse)
+@router.get('/config', response_model=ConfigResponse)
 async def get_config() -> ConfigResponse:
-    public = get_public_config()
-    return ConfigResponse(ok=True, **public)
+    return ConfigResponse(ok=True, **get_public_config())
 
 
-@router.get("/session", response_model=SessionResponse)
+@router.get('/session', response_model=SessionResponse)
 async def session_state(
     x_telegram_init_data: str | None = Header(default=None),
     x_telegram_user: str | None = Header(default=None),
 ) -> SessionResponse:
     telegram_user = resolve_telegram_user(x_telegram_init_data, x_telegram_user)
-    result = get_active_spin(telegram_user["id"])
-    return SessionResponse(**result)
+    return SessionResponse(**get_active_spin(telegram_user['id']))
 
 
-@router.get("/wins/recent", response_model=RecentWinsResponse)
+@router.get('/wins/recent', response_model=RecentWinsResponse)
 async def recent_wins() -> RecentWinsResponse:
-    result = get_recent_wins_public(settings.show_recent_wins_count)
-    return RecentWinsResponse(**result)
+    return RecentWinsResponse(**get_recent_wins_public(settings.show_recent_wins_count))
 
 
-@router.post("/auth/check", response_model=AuthResponse)
+@router.post('/auth/check', response_model=AuthResponse)
 async def auth_check(
     payload: AuthRequest,
     x_telegram_init_data: str | None = Header(default=None),
     x_telegram_user: str | None = Header(default=None),
 ) -> AuthResponse:
     _ = resolve_telegram_user(x_telegram_init_data, x_telegram_user)
-
     result = await check_site_login(payload.site_login, payload.access_code)
-    return AuthResponse(
-        ok=result.ok,
-        message=result.message,
-        user_allowed=result.allowed,
-        account_age_days=result.account_age_days,
-        balance_rub=result.balance_rub,
-    )
+    if result.allowed and login_has_used_spin(payload.site_login):
+        return AuthResponse(ok=True, message='Этот логин уже использовал свой спин', user_allowed=False)
+    return AuthResponse(ok=result.ok, message=result.message, user_allowed=result.allowed)
 
 
-@router.post("/spin", response_model=SpinResponse)
+@router.post('/spin', response_model=SpinResponse)
 async def spin(
     payload: AuthRequest,
     x_telegram_init_data: str | None = Header(default=None),
@@ -83,54 +76,55 @@ async def spin(
         raise HTTPException(status_code=403, detail=auth.message)
 
     result = perform_spin(
-        user_id=telegram_user["id"],
-        telegram_username=telegram_user.get("username"),
+        user_id=telegram_user['id'],
+        telegram_username=telegram_user.get('username'),
         site_login=payload.site_login,
     )
-
-    if not result["ok"]:
-        raise HTTPException(status_code=409, detail=result["message"])
-
+    if not result['ok']:
+        raise HTTPException(status_code=409, detail=result['message'])
     return SpinResponse(**result)
 
 
-@router.post("/upgrade", response_model=UpgradeResponse)
+@router.post('/upgrade', response_model=UpgradeResponse)
 async def upgrade(
     payload: UpgradeRequest,
     x_telegram_init_data: str | None = Header(default=None),
     x_telegram_user: str | None = Header(default=None),
 ) -> UpgradeResponse:
     telegram_user = resolve_telegram_user(x_telegram_init_data, x_telegram_user)
-
-    result = perform_upgrade(user_id=telegram_user["id"], spin_id=payload.spin_id)
-    if not result["ok"]:
-        raise HTTPException(status_code=409, detail=result["message"])
-
+    result = perform_upgrade(user_id=telegram_user['id'], spin_id=payload.spin_id)
+    if not result['ok']:
+        raise HTTPException(status_code=409, detail=result['message'])
     return UpgradeResponse(**result)
 
 
-@router.post("/claim")
+@router.post('/claim')
 async def claim(
+    payload: AuthRequest,
     x_telegram_init_data: str | None = Header(default=None),
     x_telegram_user: str | None = Header(default=None),
 ) -> dict:
     telegram_user = resolve_telegram_user(x_telegram_init_data, x_telegram_user)
-    result = finalize_without_upgrade(user_id=telegram_user["id"])
-    if not result["ok"]:
-        raise HTTPException(status_code=409, detail=result["message"])
+    session = get_active_spin(telegram_user['id'])
+    if not session.get('has_active_spin'):
+        raise HTTPException(status_code=409, detail='Нет активного выигрыша')
+
+    payout = await increment_balance(payload.site_login, int(session.get('prize_amount') or 0))
+    if not payout.ok:
+        raise HTTPException(status_code=502, detail=payout.message)
+
+    result = finalize_claim_success(telegram_user['id'], f'Приз зачислен на сайт: {payout.credited_amount} ₽')
+    if not result['ok']:
+        raise HTTPException(status_code=409, detail=result['message'])
     return result
 
 
-@router.get("/health")
+@router.get('/health')
 async def health() -> dict:
-    return {"ok": True}
+    return {'ok': True}
 
 
-@router.get("/wins/download")
+@router.get('/wins/download')
 async def download_wins() -> FileResponse:
-    wins_file = BASE_DIR / "data" / "wins.txt"
-    return FileResponse(
-        path=wins_file,
-        filename="wins.txt",
-        media_type="text/plain",
-    )
+    wins_file = BASE_DIR / 'data' / 'wins.txt'
+    return FileResponse(path=wins_file, filename='wins.txt', media_type='text/plain')

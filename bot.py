@@ -18,25 +18,20 @@ dp = Dispatcher()
 def build_main_keyboard() -> InlineKeyboardMarkup:
     mini_app_url = f"{settings.app_base_url.rstrip('/')}/miniapp"
     return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="🎰 Открыть рулетку",
-                    web_app=WebAppInfo(url=mini_app_url),
-                )
-            ]
-        ]
+        inline_keyboard=[[
+            InlineKeyboardButton(text="🎰 Открыть рулетку", web_app=WebAppInfo(url=mini_app_url))
+        ]]
     )
 
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message) -> None:
     text = (
-        "Привет! Это Telegram mini app \"smmway - рулетка\".\n\n"
+        f"Привет! Это mini app \"{settings.app_title}\".\n\n"
         "1) Открой приложение\n"
-        "2) Введи логин сайта\n"
-        "3) Пройди проверку (7+ дней и баланс 100+ ₽, либо спец-доступ)\n"
-        "4) Крути рулетку и решай: забрать или апгрейдить приз"
+        "2) Введи логин от сайта\n"
+        "3) Если логин существует — получишь один спин\n"
+        "4) После выигрыша можно забрать приз или отправить его в апгрейд x2 / 0"
     )
     await message.answer(text, reply_markup=build_main_keyboard())
 

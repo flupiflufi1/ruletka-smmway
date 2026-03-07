@@ -36,11 +36,8 @@ def read_sessions() -> dict[str, Any]:
 def write_sessions(data: dict[str, Any]) -> None:
     _ensure_file()
     with _FILE_LOCK:
-        tmp_path = SESSIONS_PATH.with_suffix(".tmp")
-        tmp_path.write_text(
-            json.dumps(data, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        tmp_path = SESSIONS_PATH.with_suffix('.tmp')
+        tmp_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
         tmp_path.replace(SESSIONS_PATH)
 
 
@@ -59,3 +56,18 @@ def clear_user_session(user_id: int) -> None:
     data = read_sessions()
     data.pop(str(user_id), None)
     write_sessions(data)
+
+
+def has_active_session_for_login(site_login: str) -> bool:
+    normalized = (site_login or '').strip().lower()
+    if not normalized:
+        return False
+    data = read_sessions()
+    for session in data.values():
+        if not isinstance(session, dict):
+            continue
+        if str(session.get('site_login') or '').strip().lower() != normalized:
+            continue
+        if session.get('status') in {'waiting_upgrade', 'ready_claim'}:
+            return True
+    return False

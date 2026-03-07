@@ -12,8 +12,6 @@ class AuthResponse(BaseModel):
     ok: bool
     message: str
     user_allowed: bool
-    account_age_days: int | None = None
-    balance_rub: int | None = None
 
 
 class SpinResponse(BaseModel):
@@ -37,6 +35,7 @@ class UpgradeResponse(BaseModel):
     base_amount: int
     final_amount: int
     message: str
+    needs_claim: bool = False
 
 
 class PrizeView(BaseModel):
@@ -61,6 +60,7 @@ class SessionResponse(BaseModel):
     prize_amount: int | None = None
     site_login: str | None = None
     can_upgrade: bool = False
+    can_claim: bool = False
     message: str
 
 

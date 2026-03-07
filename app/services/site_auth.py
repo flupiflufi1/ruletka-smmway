@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
 
 import httpx
 
@@ -13,158 +12,75 @@ class SiteAuthResult:
     ok: bool
     message: str
     allowed: bool
-    account_age_days: int | None = None
-    balance_rub: int | None = None
-    bypass_used: bool = False
-    api_mode: str = "mock"
+    api_mode: str = "real"
 
 
-def _to_int(value: Any, default: int | None = None) -> int | None:
-    if value is None:
-        return default
-    try:
-        return int(float(str(value).replace(',', '.').strip()))
-    except Exception:
-        return default
+@dataclass(slots=True)
+class BalanceChangeResult:
+    ok: bool
+    message: str
+    credited_amount: int = 0
 
 
-async def _check_via_real_api(login: str) -> SiteAuthResult:
-    if not settings.smmway_api_url or not settings.smmway_api_key:
-        raise RuntimeError('API endpoint не настроен')
+async def _call_private_api(method: str, params: dict) -> dict:
+    if not settings.socpanel_api_token:
+        raise RuntimeError("SOCPANEL_API_TOKEN не заполнен")
 
-    payload = {
-        'key': settings.smmway_api_key,
-        'login': login,
-    }
+    base = settings.socpanel_api_base.rstrip('/')
+    url = f"{base}/{method}"
+    payload = {**params, 'token': settings.socpanel_api_token}
 
-    async with httpx.AsyncClient(timeout=settings.smmway_api_timeout_seconds) as client:
-        response = await client.post(settings.smmway_api_url, data=payload)
+    async with httpx.AsyncClient(timeout=settings.socpanel_api_timeout_seconds) as client:
+        response = await client.get(url, params=payload)
         response.raise_for_status()
         data = response.json()
 
-    # Здесь сделан максимально гибкий парсер под разные форматы ответа.
-    # Когда будет точная документация, можно сузить поля до конкретных ключей.
-    if isinstance(data, dict) and data.get('error'):
-        return SiteAuthResult(
-            ok=True,
-            message=str(data.get('error')),
-            allowed=False,
-            api_mode='real',
-        )
-
-    account_age_days = _to_int(
-        data.get('account_age_days')
-        if isinstance(data, dict)
-        else None,
-        None,
-    )
-    if account_age_days is None and isinstance(data, dict):
-        account_age_days = _to_int(data.get('days'), None)
-
-    balance_rub = None
-    if isinstance(data, dict):
-        balance_rub = _to_int(
-            data.get('balance_rub', data.get('balance', data.get('rub_balance'))),
-            None,
-        )
-
-    if account_age_days is None or balance_rub is None:
-        raise RuntimeError('Ответ API не содержит account_age_days/balance')
-
-    allowed = (
-        account_age_days >= settings.smmway_min_account_days
-        and balance_rub >= settings.smmway_min_balance_rub
-    )
-    if not allowed:
-        if account_age_days < settings.smmway_min_account_days:
-            message = f'Аккаунту меньше {settings.smmway_min_account_days} дней'
-        else:
-            message = f'На балансе меньше {settings.smmway_min_balance_rub} ₽'
-    else:
-        message = 'Проверка пройдена'
-
-    return SiteAuthResult(
-        ok=True,
-        message=message,
-        allowed=allowed,
-        account_age_days=account_age_days,
-        balance_rub=balance_rub,
-        api_mode='real',
-    )
-
-
-async def _check_via_mock(login: str) -> SiteAuthResult:
-    normalized = login.strip().lower()
-
-    if len(normalized) < 3:
-        return SiteAuthResult(
-            ok=True,
-            message='Логин слишком короткий',
-            allowed=False,
-            account_age_days=0,
-            balance_rub=0,
-        )
-
-    # MOCK-ПРАВИЛА ДО РЕАЛЬНОГО API:
-    # bad*  -> логин не найден
-    # new*  -> аккаунт слишком новый
-    # low*  -> мало денег на балансе
-    # иначе -> вход разрешён
-    if normalized.startswith('bad'):
-        return SiteAuthResult(
-            ok=True,
-            message='Логин не найден на сайте',
-            allowed=False,
-            account_age_days=None,
-            balance_rub=None,
-        )
-
-    if normalized.startswith('new'):
-        return SiteAuthResult(
-            ok=True,
-            message=f'Аккаунту меньше {settings.smmway_min_account_days} дней',
-            allowed=False,
-            account_age_days=3,
-            balance_rub=350,
-        )
-
-    if normalized.startswith('low'):
-        return SiteAuthResult(
-            ok=True,
-            message=f'На балансе меньше {settings.smmway_min_balance_rub} ₽',
-            allowed=False,
-            account_age_days=14,
-            balance_rub=50,
-        )
-
-    return SiteAuthResult(
-        ok=True,
-        message='Проверка пройдена',
-        allowed=True,
-        account_age_days=14,
-        balance_rub=250,
-    )
+    if not isinstance(data, dict):
+        raise RuntimeError('API вернул неожиданный ответ')
+    return data
 
 
 async def check_site_login(login: str, access_code: str | None = None) -> SiteAuthResult:
-    code = (access_code or '').strip()
+    normalized = (login or '').strip()
+    if len(normalized) < 2:
+        return SiteAuthResult(ok=True, message='Введи корректный логин', allowed=False, api_mode='local')
 
-    if code and code == settings.special_access_code:
-        return SiteAuthResult(
-            ok=True,
-            message='Вход выполнен по спец-коду',
-            allowed=True,
-            account_age_days=settings.smmway_min_account_days,
-            balance_rub=settings.smmway_min_balance_rub,
-            bypass_used=True,
-            api_mode='bypass',
+    try:
+        data = await _call_private_api(
+            'decrementUserBalance',
+            {'login': normalized, 'amount': 0},
         )
+    except httpx.HTTPError:
+        return SiteAuthResult(ok=True, message='Не удалось проверить логин через API', allowed=False)
+    except Exception as exc:
+        return SiteAuthResult(ok=True, message=str(exc), allowed=False)
 
-    if settings.smmway_api_url and settings.smmway_api_key:
-        try:
-            return await _check_via_real_api(login)
-        except Exception:
-            # Мягкий фолбэк: приложение не ломается, даже если endpoint ещё не готов.
-            pass
+    if data.get('ok') is True:
+        return SiteAuthResult(ok=True, message='Логин подтверждён', allowed=True)
 
-    return await _check_via_mock(login)
+    error_text = str(data.get('message') or data.get('error') or 'Логин не найден')
+    return SiteAuthResult(ok=True, message=error_text, allowed=False)
+
+
+async def increment_balance(login: str, amount: int) -> BalanceChangeResult:
+    normalized = (login or '').strip()
+    if not normalized:
+        return BalanceChangeResult(ok=False, message='Логин не указан')
+    if amount <= 0:
+        return BalanceChangeResult(ok=True, message='Нечего начислять', credited_amount=0)
+
+    try:
+        data = await _call_private_api(
+            'incrementUserBalance',
+            {'login': normalized, 'amount': int(amount)},
+        )
+    except httpx.HTTPError:
+        return BalanceChangeResult(ok=False, message='Сайт не принял запрос на начисление')
+    except Exception as exc:
+        return BalanceChangeResult(ok=False, message=str(exc))
+
+    if data.get('ok') is True:
+        return BalanceChangeResult(ok=True, message='Баланс успешно пополнен', credited_amount=int(amount))
+
+    error_text = str(data.get('message') or data.get('error') or 'Не удалось начислить приз')
+    return BalanceChangeResult(ok=False, message=error_text)

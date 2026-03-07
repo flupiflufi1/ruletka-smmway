@@ -20,15 +20,15 @@ def append_win(record: dict[str, Any]) -> None:
             file.write(line + "\n")
 
 
-def read_recent_wins(limit: int = 10) -> list[dict[str, Any]]:
+def _read_all_rows() -> list[dict[str, Any]]:
     if not WINS_PATH.exists():
         return []
 
     with _FILE_LOCK:
         lines = WINS_PATH.read_text(encoding="utf-8").splitlines()
 
-    recent: list[dict[str, Any]] = []
-    for line in reversed(lines):
+    rows: list[dict[str, Any]] = []
+    for line in lines:
         line = line.strip()
         if not line:
             continue
@@ -36,11 +36,28 @@ def read_recent_wins(limit: int = 10) -> list[dict[str, Any]]:
             row = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(row, dict):
-            continue
-        if row.get("event_type") not in {"claimed", "upgraded"}:
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def read_recent_wins(limit: int = 10) -> list[dict[str, Any]]:
+    recent: list[dict[str, Any]] = []
+    for row in reversed(_read_all_rows()):
+        if row.get("event_type") not in {"claimed", "upgrade_lost", "upgrade_claimed"}:
             continue
         recent.append(row)
         if len(recent) >= limit:
             break
     return recent
+
+
+def has_login_completed_spin(site_login: str) -> bool:
+    normalized = (site_login or "").strip().lower()
+    if not normalized:
+        return False
+    for row in _read_all_rows():
+        if str(row.get("site_login") or "").strip().lower() == normalized:
+            if row.get("event_type") in {"claimed", "upgrade_lost", "upgrade_claimed"}:
+                return True
+    return False
