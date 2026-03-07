@@ -1,3 +1,4 @@
+
 const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
@@ -18,10 +19,7 @@ const els = {
   resultAmount: document.getElementById('resultAmount'),
   resultText: document.getElementById('resultText'),
   resultMode: document.getElementById('resultMode'),
-  wheel: document.getElementById('wheel'),
-  wheelRotor: document.getElementById('wheelRotor'),
-  wheelSegments: document.getElementById('wheelSegments'),
-  wheelLabels: document.getElementById('wheelLabels'),
+  wheelCanvas: document.getElementById('wheelCanvas'),
   prizesList: document.getElementById('prizesList'),
   recentWins: document.getElementById('recentWins'),
   cooldownView: document.getElementById('cooldownView'),
@@ -42,7 +40,8 @@ const state = {
   prizes: [],
   sectors: [],
   isBusy: false,
-  wheelRotation: 0,
+  wheelAngle: -Math.PI,
+  selectedAmount: null,
   upgradeRotation: 0,
   upgradeChancePercent: 50,
 };
@@ -105,42 +104,9 @@ function formatDate(value) {
   return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-function normalizeAngle(value) {
-  return ((value % 360) + 360) % 360;
-}
-
-function roundedDeg(value) {
-  return Math.round(value * 100) / 100;
-}
-
-function placeWheelLabels() {
-  const size = els.wheel.getBoundingClientRect().width || 260;
-  const baseRadius = size * 0.365;
-  state.sectors.forEach((sector, index) => {
-    const holder = els.wheelLabels.children[index];
-    if (!holder) return;
-    const liveCenter = normalizeAngle(sector.center + state.wheelRotation);
-    const angle = (liveCenter - 90) * (Math.PI / 180);
-
-    let radiusFactor = 0.92;
-    if (sector.sweep <= 22) radiusFactor = 1.02;
-    else if (sector.sweep <= 40) radiusFactor = 0.98;
-    else if (sector.sweep <= 90) radiusFactor = 0.94;
-    else radiusFactor = 0.88;
-
-    const dynamicRadius = baseRadius * radiusFactor;
-    const x = 50 + Math.cos(angle) * (dynamicRadius / size) * 100;
-    const y = 50 + Math.sin(angle) * (dynamicRadius / size) * 100;
-    holder.style.left = `${roundedDeg(x)}%`;
-    holder.style.top = `${roundedDeg(y)}%`;
-    holder.style.transform = 'translate(-50%, -50%)';
-  });
-}
-
-function applyWheelRotation(rotation) {
-  state.wheelRotation = roundedDeg(rotation);
-  els.wheelRotor.style.transform = `translateZ(0) rotate(${state.wheelRotation}deg)`;
-  placeWheelLabels();
+function normalizeAngleRad(value) {
+  const full = Math.PI * 2;
+  return ((value % full) + full) % full;
 }
 
 function placeUpgradeLabels() {
@@ -150,28 +116,27 @@ function placeUpgradeLabels() {
   const winY = 50 + Math.sin(rotationRad) * radiusPercent;
   const loseX = 50 + Math.cos(rotationRad + Math.PI) * radiusPercent;
   const loseY = 50 + Math.sin(rotationRad + Math.PI) * radiusPercent;
-  els.upgradeWinLabel.style.left = `${roundedDeg(winX)}%`;
-  els.upgradeWinLabel.style.top = `${roundedDeg(winY)}%`;
-  els.upgradeLoseLabel.style.left = `${roundedDeg(loseX)}%`;
-  els.upgradeLoseLabel.style.top = `${roundedDeg(loseY)}%`;
+  els.upgradeWinLabel.style.left = `${winX.toFixed(2)}%`;
+  els.upgradeWinLabel.style.top = `${winY.toFixed(2)}%`;
+  els.upgradeLoseLabel.style.left = `${loseX.toFixed(2)}%`;
+  els.upgradeLoseLabel.style.top = `${loseY.toFixed(2)}%`;
   els.upgradeWinLabel.style.transform = 'translate(-50%, -50%)';
   els.upgradeLoseLabel.style.transform = 'translate(-50%, -50%)';
 }
 
 function applyUpgradeRotation(rotation) {
-  state.upgradeRotation = roundedDeg(rotation);
-  els.upgradeRotor.style.transform = `translateZ(0) rotate(${state.upgradeRotation}deg)`;
+  state.upgradeRotation = rotation;
+  els.upgradeRotor.style.transform = `translateZ(0) rotate(${rotation}deg)`;
   placeUpgradeLabels();
 }
 
-function animateRotation({ from, to, duration, onUpdate }) {
+function animateProgress({ duration, onUpdate }) {
   return new Promise((resolve) => {
     const startedAt = performance.now();
     function frame(now) {
       const progress = Math.min(1, (now - startedAt) / duration);
       const eased = 1 - Math.pow(1 - progress, 4);
-      const value = from + (to - from) * eased;
-      onUpdate(value);
+      onUpdate(eased);
       if (progress < 1) requestAnimationFrame(frame);
       else resolve();
     }
@@ -179,46 +144,144 @@ function animateRotation({ from, to, duration, onUpdate }) {
   });
 }
 
+function setupCanvas() {
+  const canvas = els.wheelCanvas;
+  const rect = canvas.getBoundingClientRect();
+  const size = Math.max(280, Math.round(rect.width || 320));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(size * dpr);
+  canvas.height = Math.round(size * dpr);
+  canvas.style.height = `${size}px`;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, size };
+}
+
+function drawRoundedLabel(ctx, x, y, text, opts = {}) {
+  const fontSize = opts.fontSize || 18;
+  const padX = opts.padX || 14;
+  const padY = opts.padY || 8;
+  const radius = opts.radius || 14;
+  ctx.font = `800 ${fontSize}px Inter, Segoe UI, Arial`;
+  const textWidth = ctx.measureText(text).width;
+  const w = textWidth + padX * 2;
+  const h = fontSize + padY * 2;
+  const px = x - w / 2;
+  const py = y - h / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(px, py, w, h, radius);
+  ctx.fillStyle = opts.bg || 'rgba(12,18,40,0.82)';
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 18;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = opts.stroke || 'rgba(255,255,255,0.08)';
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 1);
+  ctx.restore();
+}
+
+function drawWheel(angle = state.wheelAngle) {
+  const { ctx, size } = setupCanvas();
+  const cx = size / 2;
+  const cy = size / 2;
+  const R = size / 2 - 8;
+  ctx.clearRect(0, 0, size, size);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R + 4, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(10,16,38,0.65)';
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 18;
+  ctx.fill();
+  ctx.restore();
+
+  state.sectors.forEach((sector) => {
+    const start = angle + sector.start;
+    const end = start + sector.sweep;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, R, start, end);
+    ctx.closePath();
+    ctx.fillStyle = sector.color;
+    ctx.fill();
+  });
+
+  state.sectors.forEach((sector) => {
+    const dividerAngle = angle + sector.start;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(dividerAngle) * R, cy + Math.sin(dividerAngle) * R);
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = Math.max(1.5, size * 0.006);
+    ctx.stroke();
+  });
+
+  state.sectors.forEach((sector) => {
+    const mid = angle + sector.center;
+    const isTiny = sector.sweep <= (Math.PI * 2 * 0.08);
+    const labelRadius = isTiny ? R * 0.62 : R * 0.58;
+    const x = cx + Math.cos(mid) * labelRadius;
+    const y = cy + Math.sin(mid) * labelRadius;
+    drawRoundedLabel(ctx, x, y, sector.label, {
+      fontSize: isTiny ? Math.max(12, size * 0.035) : Math.max(13, size * 0.042),
+      padX: isTiny ? 10 : 12,
+      padY: isTiny ? 6 : 7,
+      radius: 999,
+      bg: sector.amount === state.selectedAmount ? 'rgba(26,32,68,0.95)' : 'rgba(15,20,45,0.78)'
+    });
+  });
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.lineWidth = Math.max(5, size * 0.018);
+  ctx.strokeStyle = 'rgba(139,160,255,0.28)';
+  ctx.stroke();
+
+  const centerR = size * 0.14;
+  const grad = ctx.createRadialGradient(cx, cy, centerR * 0.3, cx, cy, centerR);
+  grad.addColorStop(0, '#303b78');
+  grad.addColorStop(1, '#141b36');
+  ctx.beginPath();
+  ctx.arc(cx, cy, centerR, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.stroke();
+
+  ctx.font = `${Math.round(size * 0.09)}px Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🎰', cx, cy + 1);
+}
+
 function buildWheel(prizes) {
   state.prizes = prizes || [];
   if (!state.prizes.length) return;
-
   const totalChance = state.prizes.reduce((sum, prize) => sum + Number(prize.chance_percent || 0), 0) || state.prizes.length;
   let cursor = 0;
   state.sectors = state.prizes.map((prize, index) => {
     const chance = Number(prize.chance_percent || 0);
-    const sweep = (chance / totalChance) * 360;
+    const sweep = (chance / totalChance) * Math.PI * 2;
     const sector = {
       ...prize,
       start: cursor,
-      end: cursor + sweep,
       center: cursor + sweep / 2,
       sweep,
+      amount: Number(prize.amount),
       color: wheelColors[index % wheelColors.length],
     };
     cursor += sweep;
     return sector;
   });
-
-  const slices = state.sectors.map((sector) => `${sector.color} ${sector.start.toFixed(3)}deg ${sector.end.toFixed(3)}deg`);
-  els.wheelSegments.style.background = `conic-gradient(from -90deg, ${slices.join(', ')})`;
-  els.wheelSegments.style.filter = 'saturate(1.08) brightness(1.03)';
-  els.wheelLabels.innerHTML = '';
-
-  state.sectors.forEach((sector) => {
-    const holder = document.createElement('div');
-    holder.className = 'wheel-label-holder';
-    const text = document.createElement('div');
-    text.className = 'wheel-label-text';
-    text.textContent = sector.label;
-    if (sector.sweep < 28) text.classList.add('is-tiny');
-    else if (sector.sweep < 60) text.classList.add('is-small');
-    else if (sector.sweep > 150) text.classList.add('is-large');
-    holder.appendChild(text);
-    els.wheelLabels.appendChild(holder);
-  });
-
-  placeWheelLabels();
+  drawWheel(state.wheelAngle);
   els.prizeCountBadge.textContent = `${state.prizes.length} приза`;
 }
 
@@ -257,9 +320,11 @@ function renderRecentWins(items) {
 }
 
 function highlightPrize(amount) {
+  state.selectedAmount = Number(amount);
   [...els.prizesList.querySelectorAll('.prize-item')].forEach((item) => {
     item.classList.toggle('active', Number(item.dataset.amount) === Number(amount));
   });
+  drawWheel(state.wheelAngle);
 }
 
 function scrollIntoViewIfNeeded(element) {
@@ -298,24 +363,37 @@ function findSectorByAmount(amount) {
 function animateMainWheel(prizeAmount) {
   const sector = findSectorByAmount(prizeAmount);
   if (!sector) return Promise.resolve();
-  const targetRotationNorm = normalizeAngle(-sector.center);
-  const from = state.wheelRotation;
-  const delta = (targetRotationNorm - normalizeAngle(from) + 360) % 360;
-  const to = from + 10 * 360 + delta;
-  return animateRotation({ from, to, duration: 7600, onUpdate: applyWheelRotation }).then(() => {
-    applyWheelRotation(to);
+  const winnerMid = sector.center;
+  const targetAngle = -Math.PI / 2 - winnerMid;
+  const currentNorm = normalizeAngleRad(state.wheelAngle);
+  const targetNorm = normalizeAngleRad(targetAngle);
+  const diff = (targetNorm - currentNorm + Math.PI * 2) % (Math.PI * 2);
+  const from = state.wheelAngle;
+  const spins = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+  const to = from + spins + diff;
+  return animateProgress({
+    duration: 4200,
+    onUpdate(progress) {
+      state.wheelAngle = from + (to - from) * progress;
+      drawWheel(state.wheelAngle);
+    }
+  }).then(() => {
+    state.wheelAngle = to;
     highlightPrize(prizeAmount);
-    els.wheel.classList.add('is-finished');
-    setTimeout(() => els.wheel.classList.remove('is-finished'), 700);
   });
 }
 
 function animateUpgradeWheel(success) {
-  const targetRotationNorm = normalizeAngle(success ? 0 : 180);
+  const targetRotation = success ? 0 : 180;
   const from = state.upgradeRotation;
-  const delta = (targetRotationNorm - normalizeAngle(from) + 360) % 360;
+  const delta = ((targetRotation - (from % 360)) + 360) % 360;
   const to = from + 7 * 360 + delta;
-  return animateRotation({ from, to, duration: 5200, onUpdate: applyUpgradeRotation }).then(() => applyUpgradeRotation(to));
+  return animateProgress({
+    duration: 5200,
+    onUpdate(progress) {
+      applyUpgradeRotation(from + (to - from) * progress);
+    }
+  }).then(() => applyUpgradeRotation(to));
 }
 
 async function loadConfig() {
@@ -454,7 +532,7 @@ async function claim() {
 }
 
 window.addEventListener('resize', () => {
-  if (state.prizes.length) buildWheel(state.prizes);
+  if (state.prizes.length) drawWheel(state.wheelAngle);
   placeUpgradeLabels();
 });
 els.siteLogin.addEventListener('keydown', (event) => { if (event.key === 'Enter') checkLogin(); });
@@ -480,7 +558,7 @@ els.claimBtn.addEventListener('click', claim);
   } else {
     showAuthCard();
   }
-  applyWheelRotation(0);
+  drawWheel(state.wheelAngle);
   applyUpgradeRotation(0);
   await restoreSession();
   setBusy(false);

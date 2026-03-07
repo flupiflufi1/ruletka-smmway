@@ -538,3 +538,23 @@ button.loading::before {
   .upgrade-label { min-width: 52px; font-size: 18px; }
   .upgrade-center { width: 46px; height: 46px; }
 }
+
+
+.wheel-wrap {
+  position: relative;
+  width: min(320px, 82vw);
+  height: min(320px, 82vw);
+  margin: 0 auto;
+}
+
+.wheel-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wheel-box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}

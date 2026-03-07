@@ -43,15 +43,9 @@
           <span class="badge badge-soft" id="loginBadge">Не авторизован</span>
         </div>
         <div class="wheel-box">
-          <div class="pointer"></div>
-          <div class="wheel-shell">
-            <div class="wheel" id="wheel">
-              <div class="wheel-rotor" id="wheelRotor">
-                <div class="wheel-segments" id="wheelSegments"></div>
-              </div>
-              <div class="wheel-labels" id="wheelLabels"></div>
-              <div class="wheel-center"><span class="wheel-center-icon">🎰</span></div>
-            </div>
+          <div class="wheel-wrap">
+            <div class="pointer"></div>
+            <canvas id="wheelCanvas" class="wheel-canvas" width="320" height="320" aria-label="Рулетка"></canvas>
           </div>
         </div>
         <button id="spinBtn">Крутить рулетку</button>
