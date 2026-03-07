@@ -106,7 +106,7 @@ def get_recent_wins_public(limit: int | None = None) -> dict:
     return {'ok': True, 'items': items}
 
 
-def perform_spin(user_id: int, telegram_username: str | None, site_login: str) -> dict:
+def perform_spin(user_id: int, telegram_username: str | None, site_login: str, is_admin: bool = False) -> dict:
     site_login = (site_login or '').strip().lower()
     existing = get_user_session(user_id)
     if existing and existing.get('status') in {'waiting_upgrade', 'ready_claim'}:
@@ -120,7 +120,7 @@ def perform_spin(user_id: int, telegram_username: str | None, site_login: str) -
             'cooldown_seconds': settings.spin_cooldown_seconds,
         }
 
-    if login_has_used_spin(site_login):
+    if (not is_admin) and login_has_used_spin(site_login):
         return {
             'ok': False,
             'message': 'Этот логин уже использовал свой спин',

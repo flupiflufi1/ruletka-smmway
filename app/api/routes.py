@@ -63,10 +63,11 @@ async def auth_check(
     x_telegram_init_data: str | None = Header(default=None),
     x_telegram_user: str | None = Header(default=None),
 ) -> AuthResponse:
-    _ = resolve_telegram_user(x_telegram_init_data, x_telegram_user)
+    telegram_user = resolve_telegram_user(x_telegram_init_data, x_telegram_user)
     normalized_login = (payload.site_login or '').strip().lower()
     result = await check_site_login(normalized_login, payload.access_code)
-    if result.allowed and login_has_used_spin(normalized_login):
+    is_admin = int(telegram_user.get('id') or 0) in settings.admin_id_list
+    if result.allowed and (not is_admin) and login_has_used_spin(normalized_login):
         return AuthResponse(ok=True, message='Этот логин уже использовал свой спин', user_allowed=False)
     return AuthResponse(ok=result.ok, message=result.message, user_allowed=result.allowed)
 
@@ -87,6 +88,7 @@ async def spin(
         user_id=telegram_user['id'],
         telegram_username=telegram_user.get('username'),
         site_login=normalized_login,
+        is_admin=int(telegram_user.get('id') or 0) in settings.admin_id_list,
     )
     if not result['ok']:
         raise HTTPException(status_code=409, detail=result['message'])

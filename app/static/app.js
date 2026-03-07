@@ -162,7 +162,8 @@ function drawRoundedLabel(ctx, x, y, text, opts = {}) {
   const padX = opts.padX || 14;
   const padY = opts.padY || 8;
   const radius = opts.radius || 14;
-  ctx.font = `800 ${fontSize}px Inter, Segoe UI, Arial`;
+  ctx.font = `900 ${fontSize}px Inter, Segoe UI, Arial`;
+  ctx.imageSmoothingEnabled = true;
   const textWidth = ctx.measureText(text).width;
   const w = textWidth + padX * 2;
   const h = fontSize + padY * 2;
@@ -179,9 +180,13 @@ function drawRoundedLabel(ctx, x, y, text, opts = {}) {
   ctx.lineWidth = 1;
   ctx.strokeStyle = opts.stroke || 'rgba(255,255,255,0.08)';
   ctx.stroke();
-  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = 'rgba(8,12,28,0.95)';
+  ctx.lineWidth = Math.max(2, fontSize * 0.12);
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.strokeText(text, x, y + 1);
   ctx.fillText(text, x, y + 1);
   ctx.restore();
 }
@@ -257,6 +262,7 @@ function drawWheel(angle = state.wheelAngle) {
   ctx.stroke();
 
   ctx.font = `${Math.round(size * 0.09)}px Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif`;
+  ctx.imageSmoothingEnabled = true;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('🎰', cx, cy + 1);
