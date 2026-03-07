@@ -115,12 +115,19 @@ function roundedDeg(value) {
 
 function placeWheelLabels() {
   const size = els.wheel.getBoundingClientRect().width || 260;
-  const radius = size * 0.34;
+  const baseRadius = size * 0.31;
   state.sectors.forEach((sector, index) => {
     const holder = els.wheelLabels.children[index];
     if (!holder) return;
     const angle = (sector.center - 90) * (Math.PI / 180);
-    const dynamicRadius = sector.sweep < 28 ? radius * 1.06 : sector.sweep < 60 ? radius * 0.96 : radius * 0.82;
+
+    let radiusFactor = 0.82;
+    if (sector.sweep <= 22) radiusFactor = 0.94;
+    else if (sector.sweep <= 40) radiusFactor = 0.88;
+    else if (sector.sweep <= 90) radiusFactor = 0.84;
+    else radiusFactor = 0.78;
+
+    const dynamicRadius = baseRadius * radiusFactor;
     const x = 50 + Math.cos(angle) * (dynamicRadius / size) * 100;
     const y = 50 + Math.sin(angle) * (dynamicRadius / size) * 100;
     holder.style.left = `${roundedDeg(x)}%`;
@@ -220,7 +227,15 @@ function renderPrizes(prizes) {
     const item = document.createElement('div');
     item.className = 'prize-item';
     item.dataset.amount = String(prize.amount);
-    item.innerHTML = `<div class="prize-left"><strong>${prize.label}</strong><span class="prize-note">Денежный приз</span></div><strong>${prize.amount} ₽</strong>`;
+    item.innerHTML = `
+      <div class="prize-left">
+        <strong>${prize.label}</strong>
+        <span class="prize-note">Денежный приз</span>
+      </div>
+      <div class="prize-right">
+        <strong>${prize.chance_percent}%</strong>
+        <span class="prize-note">Шанс</span>
+      </div>`;
     els.prizesList.appendChild(item);
   });
 }

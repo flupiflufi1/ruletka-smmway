@@ -317,15 +317,15 @@ button.loading::before {
   background: transparent;
   border: 0;
   text-align: center;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 900;
   line-height: 1;
-  letter-spacing: 0;
+  letter-spacing: -0.02em;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
   text-rendering: geometricPrecision;
   box-shadow: none;
-  text-shadow: 0 2px 10px rgba(0,0,0,0.55), 0 1px 1px rgba(0,0,0,0.8);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.45), 0 1px 1px rgba(0,0,0,0.75);
   backface-visibility: hidden;
   transform: translateZ(0);
   -webkit-font-smoothing: antialiased;
@@ -334,15 +334,15 @@ button.loading::before {
 }
 
 .wheel-label-text.is-small {
-  font-size: 17px;
+  font-size: 15px;
 }
 
 .wheel-label-text.is-tiny {
-  font-size: 14px;
+  font-size: 12px;
 }
 
 .wheel-label-text.is-large {
-  font-size: 23px;
+  font-size: 20px;
 }
 
 .wheel-center {
